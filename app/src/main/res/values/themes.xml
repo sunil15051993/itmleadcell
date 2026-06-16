@@ -1,0 +1,13 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.ITMLeadCell" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Status bar color -->
+        <item name="android:statusBarColor">@color/theme_red</item>
+
+        <!-- Status bar icons (dark or light) -->
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- true = dark icons, false = light icons -->
+    </style>
+
+    <style name="Theme.ITMLeadCell" parent="Base.Theme.ITMLeadCell" />
+</resources>
