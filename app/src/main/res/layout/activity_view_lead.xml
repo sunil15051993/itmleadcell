@@ -120,6 +120,14 @@
                                         app:lottie_loop="true"
                                         app:lottie_rawRes="@raw/emergency_call" />
 
+                                    <ImageView
+                                        android:id="@+id/imageWA"
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:layout_gravity="center"
+                                        android:layout_marginStart="10dp"
+                                        android:src="@mipmap/ic_wa" />
+
                                     <!--                                    <ImageView-->
                                     <!--                                        android:id="@+id/imageCall"-->
                                     <!--                                        android:layout_width="wrap_content"-->

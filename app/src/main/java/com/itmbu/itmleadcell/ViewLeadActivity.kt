@@ -46,8 +46,6 @@ import com.itmbu.itmleadcell.model.Outcome
 import com.itmbu.itmleadcell.model.State
 import org.json.JSONObject
 import java.text.SimpleDateFormat
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -65,8 +63,8 @@ class ViewLeadActivity : AppCompatActivity() {
     private var isCalling = false
     private var totalDuration: Int? = null
     private var mobNumber: String? = null
-    private var callingType: String? = null
-    private var callingStatus: String? = null
+    private var callingType: String? = "Uncontactable"
+    private var callingStatus: String? = "Not connected"
     private var callingDate: String? = null
     private var followupDate: String? = null
     private var needBroucher: Int? = 0
@@ -219,6 +217,58 @@ class ViewLeadActivity : AppCompatActivity() {
             }
         }
 
+        binding.imageWA.setOnClickListener {
+            val sMob = binding.textMobile.text.toString().trim()
+
+            if (sMob.isEmpty()) {
+                Toast.makeText(this, "Mobile number not available", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val mobileNo = sMob.replace(Regex("[^0-9]"), "")
+
+            // If number is Indian and contains only 10 digits
+            val whatsappNumber = if (mobileNo.length == 10) {
+                "91$mobileNo"
+            } else {
+                mobileNo
+            }
+
+            // Admission message
+            val message = """
+        Hello Student,
+        
+        🎓 Admission Information
+        
+        We are pleased to inform you about the admission process.
+        
+        Please follow the steps:
+        • Go to the ITM SLS Baroda University sites.
+        • Click to Apply on the Home page.
+        • Fill the Information as per the 12th Mark sheet.
+        • Pay now the token amount.
+        • Next step is the upload document.
+        
+        Thank you.
+        
+        Regards,
+        Admission Department
+    """.trimIndent()
+
+            try {
+                val url = "https://wa.me/$whatsappNumber?text=${Uri.encode(message)}"
+
+                val intent = Intent(Intent.ACTION_VIEW)
+                intent.data = Uri.parse(url)
+                startActivity(intent)
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this,
+                    "WhatsApp is not available",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
 
         binding.edittextCallDisposition.setOnClickListener {
             val dialogView = layoutInflater.inflate(R.layout.dialog_call_disposition, null)
@@ -1221,21 +1271,42 @@ class ViewLeadActivity : AppCompatActivity() {
                     val duration =
                         it.getString(it.getColumnIndexOrThrow(CallLog.Calls.DURATION)).toInt()
 
-                    val callType = when (type) {
+                    callingType = when (type) {
                         CallLog.Calls.OUTGOING_TYPE -> "Outgoing"
                         CallLog.Calls.INCOMING_TYPE -> "Incoming"
                         CallLog.Calls.MISSED_TYPE -> "Missed"
+                        CallLog.Calls.REJECTED_TYPE -> "Rejected"
+                        CallLog.Calls.BLOCKED_TYPE -> "Blocked"
                         else -> "Unknown"
                     }
 
 //                val callStatus = if (duration > 0) "Answered" else "Unanswered"
 
-                    val callStatus = when (type) {
-                        CallLog.Calls.INCOMING_TYPE -> if (duration > 0) "Answered" else "Missed"
-                        CallLog.Calls.OUTGOING_TYPE -> if (duration > 0) "Answered" else "Not Connected"
+                    callingStatus = when (type) {
+
+                        // Incoming
+                        CallLog.Calls.INCOMING_TYPE -> {
+                            if (duration > 0) "Answered"
+                            else "Not Answered"
+                        }
+
+                        // Outgoing
+                        CallLog.Calls.OUTGOING_TYPE -> {
+                            if (duration > 0)
+                                "Answered"
+                            else
+                                "Not Answered"     // Busy / Cancelled / No Answer
+                        }
+
+                        // Missed
                         CallLog.Calls.MISSED_TYPE -> "Missed"
+
+                        // Rejected
                         CallLog.Calls.REJECTED_TYPE -> "Rejected"
+
+                        // Blocked
                         CallLog.Calls.BLOCKED_TYPE -> "Blocked"
+
                         else -> "Unknown"
                     }
 
@@ -1254,8 +1325,8 @@ class ViewLeadActivity : AppCompatActivity() {
 
                     val logText = """
                 Number: $number
-                Type: $callType
-                Status: $callStatus
+                Type: $callingType
+                Status: $callingStatus
                 Date: $callDate
                 Duration: ${durationFormatted} sec
                  """.trimIndent()
@@ -1264,8 +1335,8 @@ class ViewLeadActivity : AppCompatActivity() {
                     Log.e("VIEWLEAD", "showCallLog: $logText")
                     totalDuration = durationFormatted
                     mobNumber = number
-                    callingType = callType
-                    callingStatus = callStatus
+                    callingType = callingType
+                    callingStatus = callingStatus
                     callingDate = callDate
                 }
                 it.close()
@@ -1301,14 +1372,20 @@ class ViewLeadActivity : AppCompatActivity() {
         btnWeb.setOnClickListener {
 
             // API call
-            callLogApi(totalDuration, mobNumber, leadId)
+            callLogApi(totalDuration, mobNumber, leadId, callingType, callingStatus)
             dialog.dismiss()
         }
 
         dialog.show()
     }
 
-    private fun callLogApi(totalDuration: Int?, mobNumber: String?, leadId: Int?) {
+    private fun callLogApi(
+        totalDuration: Int?,
+        mobNumber: String?,
+        leadId: Int?,
+        callingType: String?,
+        callingStatus: String?
+    ) {
         val url = Api.LOG_POST
         Log.e("LOGIN", "res_login" + url!!)
         showLoading()
@@ -1363,6 +1440,8 @@ class ViewLeadActivity : AppCompatActivity() {
                 params["leadid"] = leadId.toString()
                 params["mobile"] = mobNumber.toString()
                 params["duration"] = totalDuration.toString()
+                params["type"] = callingType.toString()
+                params["call_status"] = callingStatus.toString()
 
                 Log.e("VIEWLEAD", params.toString())
                 return params
@@ -1441,7 +1520,7 @@ class ViewLeadActivity : AppCompatActivity() {
                 val params: MutableMap<String, String> = HashMap()
                 params["lead_id"] = leadId.toString()
                 params["duration"] = totalDuration.toString()
-                params["type"] = callingType.toString()
+                params["type"] = callingType ?: "Uncontactable"
                 params["notes"] = binding.edittextNotes.text.toString()
                 params["next_followup"] = followupDate.toString()
 
@@ -1455,7 +1534,7 @@ class ViewLeadActivity : AppCompatActivity() {
                 params["branchid"] = selectedBranchId
                 params["status"] = selectedOutcomeId
                 params["mob_no"] = mobNumber.toString()
-                params["call_status"] = callingStatus.toString()
+                params["call_status"] = callingStatus ?: "Not Connected"
                 params["call_disposition"] = binding.edittextCallDisposition.text.toString()
                 params["outcome"] = selectedOutcomeId
                 params["reason"] = binding.edittextReason.text.toString()
